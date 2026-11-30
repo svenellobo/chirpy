@@ -7,18 +7,17 @@ import (
 )
 
 func respondWithError(w http.ResponseWriter, code int, msg string) {
-	
+
 	type returnVals struct {
 		Error string `json:"error"`
 	}
-	
+
 	respBody := returnVals{
 		Error: msg,
 	}
 
-	respondWithJSON(w, code, respBody)	
+	respondWithJSON(w, code, respBody)
 }
-
 
 func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 	data, err := json.Marshal(payload)
