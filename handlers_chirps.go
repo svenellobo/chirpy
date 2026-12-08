@@ -6,21 +6,21 @@ import (
 	"strings"
 )
 
-func handlerValidateChirp(w http.ResponseWriter, req *http.Request) {
+func handlerValidateChirp(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
 		Body string `json:"body"`
 	}
 
-	decoder := json.NewDecoder(req.Body)
+	decoder := json.NewDecoder(r.Body)
 	params := parameter{}
 	err := decoder.Decode(&params)
 	if err != nil {
-		respondWithError(w, 400, "Something went wrong")
+		respondWithError(w, 400, "Something went wrong", err)
 		return
 	}
 
 	if len(params.Body) > 140 {
-		respondWithError(w, 400, "Chirp is too long")
+		respondWithError(w, 400, "Chirp is too long", err)
 		return
 	}
 

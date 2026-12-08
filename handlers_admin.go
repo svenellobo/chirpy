@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-func (cfg *apiConfig) handlerRequestCounter(w http.ResponseWriter, req *http.Request) {
+func (cfg *apiConfig) handlerRequestCounter(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	reqNumb := cfg.fileserverHits.Load()
 	w.WriteHeader(http.StatusOK)
@@ -20,14 +20,24 @@ func (cfg *apiConfig) handlerRequestCounter(w http.ResponseWriter, req *http.Req
 
 }
 
-func (cfg *apiConfig) handlerResetCounter(w http.ResponseWriter, req *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+func (cfg *apiConfig) handlerReset(w http.ResponseWriter, r *http.Request) {
+	if cfg.platform != "dev" {
+		respondWithError(w, http.StatusForbidden, "Access denied!", nil)
+		return
+	}
+
+	err := cfg.db.DeleteAllUsers(r.Context())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete all users", err)
+		return
+	}
 	cfg.fileserverHits.Store(0)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Request counter has been reset\n"))
+	w.Write([]byte("Reset hits and deleted all users\n"))
 }
 
-func handlerReadiness(w http.ResponseWriter, req *http.Request) {
+func handlerReadiness(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(200)
 	w.Write([]byte("OK\n"))

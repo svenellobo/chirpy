@@ -2,11 +2,9 @@ package main
 
 import (
 	"database/sql"
-
 	"log"
 	"net/http"
 	"os"
-
 	"sync/atomic"
 
 	"github.com/joho/godotenv"
@@ -17,6 +15,7 @@ import (
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	db             *database.Queries
+	platform       string
 }
 
 var forbiddenWords = map[string]struct{}{
@@ -26,31 +25,40 @@ var forbiddenWords = map[string]struct{}{
 }
 
 func main() {
+	const port = "8080"
+
 	err := godotenv.Load()
 	if err != nil {
 		log.Fatal("Error loading .env file")
 	}
 	dbURL := os.Getenv("DB_URL")
+	platform := os.Getenv("PLATFORM")
 
 	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := db.Ping(); err != nil {
+		log.Fatal(err)
+	}
 
 	dbQueries := database.New(db)
 
-	const port = "8080"
+	apiCfg := &apiConfig{
+		db:       dbQueries,
+		platform: platform,
+	}
 
 	mux := http.NewServeMux()
 
 	fileServer := http.FileServer(http.Dir("."))
 
-	apiCfg := &apiConfig{
-		db: dbQueries,
-	}
-
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", fileServer)))
 	mux.HandleFunc("GET /api/healthz", handlerReadiness)
 	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerRequestCounter)
-	mux.HandleFunc("POST /admin/reset", apiCfg.handlerResetCounter)
+	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
 	mux.HandleFunc("POST /api/validate_chirp", handlerValidateChirp)
+	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
 
 	server := &http.Server{
 		Handler: mux,
