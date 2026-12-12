@@ -30,15 +30,16 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 	params := parameter{}
 	err := decoder.Decode(&params)
 	if err != nil {
-		respondWithError(w, 400, "Couldn't decode paramaters", err)
+		respondWithError(w, 400, "Couldn't decode parameters", err)
 		return
 	}
 
 	if len(params.Body) > 140 {
-		respondWithError(w, 400, "Chirp is too long", err)
+		respondWithError(w, 400, "Chirp is too long", nil)
 		return
-	} else if len(params.Body) == 0 {
-		respondWithError(w, 400, "Empty chirps are not allowed", err)
+	} 
+	if len(params.Body) == 0 {
+		respondWithError(w, 400, "Empty chirps are not allowed", nil)
 		return
 	}
 
@@ -55,13 +56,7 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	returningChirp := Chirp{
-		ID:        chirp.ID,
-		CreatedAt: chirp.CreatedAt,
-		UpdatedAt: chirp.UpdatedAt,
-		Body:      chirp.Body,
-		UserID:    chirp.UserID,
-	}
+	returningChirp := databaseChirpToChirp(chirp)
 
 	respondWithJSON(w, 201, returningChirp)
 
@@ -83,19 +78,13 @@ func replaceForbiddenWord(body string) string {
 func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
 	chirps, err := cfg.db.GetAllChirps(r.Context())
 	if err != nil {
-		respondWithError(w, 500, "Failed to retreive chirps from database", err)
+		respondWithError(w, 500, "Failed to retrieve chirps from database", err)
 		return
 	}
 
 	allChirps := make([]Chirp, len(chirps))
 	for i, chirp := range chirps {
-		allChirps[i] = Chirp{
-			ID:        chirp.ID,
-			CreatedAt: chirp.CreatedAt,
-			UpdatedAt: chirp.UpdatedAt,
-			Body:      chirp.Body,
-			UserID:    chirp.UserID,
-		}
+		allChirps[i] = databaseChirpToChirp(chirp)
 	}
 
 	respondWithJSON(w, 200, allChirps)
@@ -120,14 +109,18 @@ func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	returningChirp := Chirp{
-		ID:        chirp.ID,
-		CreatedAt: chirp.CreatedAt,
-		UpdatedAt: chirp.UpdatedAt,
-		Body:      chirp.Body,
-		UserID:    chirp.UserID,
-	}
+	returningChirp := databaseChirpToChirp(chirp)
 
 	respondWithJSON(w, 200, returningChirp)
 
+}
+
+func databaseChirpToChirp(ch database.Chirp) Chirp {
+	return Chirp{
+		ID:        ch.ID,
+		CreatedAt: ch.CreatedAt,
+		UpdatedAt: ch.UpdatedAt,
+		Body:      ch.Body,
+		UserID:    ch.UserID,
+	}
 }
