@@ -4,35 +4,64 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/svenellobo/chirpy/internal/database"
 )
 
-func handlerValidateChirp(w http.ResponseWriter, r *http.Request) {
+type Chirp struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserID    uuid.UUID `json:"user_id"`
+}
+
+func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
-		Body string `json:"body"`
+		Body   string    `json:"body"`
+		UserID uuid.UUID `json:"user_id"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
 	params := parameter{}
 	err := decoder.Decode(&params)
 	if err != nil {
-		respondWithError(w, 400, "Something went wrong", err)
+		respondWithError(w, 400, "Couldn't decode paramaters", err)
 		return
 	}
 
 	if len(params.Body) > 140 {
 		respondWithError(w, 400, "Chirp is too long", err)
 		return
+	} else if len(params.Body) == 0 {
+		respondWithError(w, 400, "Empty chirps are not allowed", err)
+		return
 	}
 
-	type cleanedBody struct {
-		Clean string `json:"cleaned_body"`
+	clean := replaceForbiddenWord(params.Body)
+
+	chirpStruct := database.CreateChirpParams{
+		Body:   clean,
+		UserID: params.UserID,
 	}
 
-	clean := cleanedBody{
-		Clean: replaceForbiddenWord(params.Body),
+	chirp, err := cfg.db.CreateChirp(r.Context(), chirpStruct)
+	if err != nil {
+		respondWithError(w, 500, "Couldn't create the chirp", err)
+		return
 	}
 
-	respondWithJSON(w, 200, clean)
+	returningChirp := Chirp{
+		ID:        chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Body:      chirp.Body,
+		UserID:    chirp.UserID,
+	}
+
+	respondWithJSON(w, 201, returningChirp)
 
 }
 
