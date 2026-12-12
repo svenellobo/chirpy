@@ -77,3 +77,23 @@ func replaceForbiddenWord(body string) string {
 	return strings.Join(words, " ")
 
 }
+
+func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
+	chirps, err := cfg.db.GetAllChirps(r.Context())
+	if err != nil {
+		respondWithError(w, 500, "Failed to retreive chirps from database", err)
+	}
+
+	allChirps := make([]Chirp, len(chirps))
+	for i, chirp := range chirps {
+		allChirps[i] = Chirp{
+			ID:        chirp.ID,
+			CreatedAt: chirp.CreatedAt,
+			UpdatedAt: chirp.UpdatedAt,
+			Body:      chirp.Body,
+			UserID:    chirp.UserID,
+		}
+	}
+
+	respondWithJSON(w, 200, allChirps)
+}
