@@ -37,7 +37,7 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 	if len(params.Body) > 140 {
 		respondWithError(w, 400, "Chirp is too long", nil)
 		return
-	} 
+	}
 	if len(params.Body) == 0 {
 		respondWithError(w, 400, "Empty chirps are not allowed", nil)
 		return
