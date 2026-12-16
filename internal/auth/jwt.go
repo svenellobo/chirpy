@@ -3,6 +3,9 @@ package auth
 import (
 	"fmt"
 	"time"
+	"net/http"
+	"errors"
+	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -48,4 +51,24 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 	}
 
 	return id,nil
+}
+
+func GetBearerToken(headers http.Header) (string, error) {
+	auth := headers.Get("Authorization")
+	if auth == "" {		
+		return "", errors.New("authorization header is empty")
+	}
+	noPrefix, ok := strings.CutPrefix(auth, "Bearer ")
+	if !ok  {
+		return "", errors.New("authorization header is in wrong format")
+	}	
+
+	token := strings.TrimSpace(noPrefix)
+	if token == "" {
+		return "", errors.New("token is empty")
+	}
+	
+
+	return token, nil
+
 }

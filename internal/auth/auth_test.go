@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+    "net/http"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -77,7 +78,34 @@ func TestWrongSecret(t *testing.T) {
     if !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
         t.Fatalf("expected invalid signature error, got: %v", err)
     }
-    
-    
 
+}
+
+func TestWrongBearerToken(t *testing.T) {
+    tests := []struct {
+        name string
+        input string
+        want string
+        wantErr bool
+    }{
+        {name: "positive", input: "Bearer abc123", want: "abc123", wantErr: false},
+        {name: "empty", input: "", want: "", wantErr: true},
+        {name: "no prefix", input: "abc123", want: "", wantErr: true},
+        {name: "no token", input: "Bearer ", want: "", wantErr: true},
+        
+    }
+
+    for _ , tc := range tests {
+        t.Run(tc.name, func(t *testing.T) {
+            headers := http.Header{}
+            headers.Set("Authorization", tc.input)
+            got, err := GetBearerToken(headers)
+            if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
 }
