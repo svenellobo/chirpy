@@ -1,8 +1,12 @@
 package auth
 
 import (
+	"errors"
 	"testing"
-	
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 
@@ -22,4 +26,58 @@ func TestHashAndCheck(t *testing.T) {
     if ok {
         t.Errorf("expected wrong password not to match")
     }
+}
+
+func TestJWTCreationAndValidation(t *testing.T) {
+    userID := uuid.New()
+
+    token, err := MakeJWT(userID, "secret", time.Minute)
+    if err != nil {
+        t.Fatalf("token creation failed: %v", err)
+
+    }
+
+    gotID, err := ValidateJWT(token, "secret")
+    if err != nil {
+        t.Fatalf("validation failed: %v", err)
+    }
+
+    if userID != gotID {
+        t.Errorf("uuids don't match: got %v, want %v", gotID, userID)
+    } 
+
+}
+
+func TestExpiredToken(t *testing.T) {
+    userID := uuid.New()
+
+    token, err := MakeJWT(userID, "secret", -time.Minute)
+    if err != nil {
+        t.Fatalf("token creation failed: %v", err)
+
+    }
+
+    _ , err = ValidateJWT(token, "secret")
+    if !errors.Is(err, jwt.ErrTokenExpired) {
+        t.Fatalf("expected token expired error, got: %v", err)
+    }
+
+}
+
+func TestWrongSecret(t *testing.T) {
+    userID := uuid.New()
+
+    token, err := MakeJWT(userID, "secret", time.Minute)
+    if err != nil {
+        t.Fatalf("token creation failed: %v", err)
+
+    }
+
+    _, err = ValidateJWT(token, "wrong")
+    if !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
+        t.Fatalf("expected invalid signature error, got: %v", err)
+    }
+    
+    
+
 }

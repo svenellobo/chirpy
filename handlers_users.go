@@ -1,11 +1,11 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
-	"errors"
-	"database/sql"
 
 	"github.com/google/uuid"
 	"github.com/svenellobo/chirpy/internal/auth"
@@ -70,7 +70,6 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 	}
 
 	returningUser := databaseUserToUser(newUser)
-		
 
 	respondWithJSON(w, 201, returningUser)
 
@@ -79,7 +78,7 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
 		Password string `json:"password"`
-		Email string `json:"email"`
+		Email    string `json:"email"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -110,12 +109,11 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
 	match, err := auth.CheckPasswordHash(params.Password, user.HashedPassword)
 	if err != nil {
 		respondWithError(w, 401, "Incorrect email or password", err)
 		return
-	} 
+	}
 
 	if !match {
 		respondWithError(w, 401, "Incorrect email or password", err)
@@ -130,9 +128,9 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 
 func databaseUserToUser(u database.User) User {
 	return User{
-		ID: u.ID,
+		ID:        u.ID,
 		CreatedAt: u.CreatedAt,
 		UpdatedAt: u.UpdatedAt,
-		Email: u.Email,
+		Email:     u.Email,
 	}
 }
