@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/svenellobo/chirpy/internal/auth"
 	"github.com/svenellobo/chirpy/internal/database"
 )
 
@@ -23,16 +24,29 @@ type Chirp struct {
 func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
 		Body   string    `json:"body"`
-		UserID uuid.UUID `json:"user_id"`
+		
+	}
+
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "Unauthorized", err)
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.secret)
+	if err != nil {
+		respondWithError(w, 401, "Unauthorized", err)
+		return
 	}
 
 	decoder := json.NewDecoder(r.Body)
 	params := parameter{}
-	err := decoder.Decode(&params)
+	err = decoder.Decode(&params)
 	if err != nil {
 		respondWithError(w, 400, "Couldn't decode parameters", err)
 		return
 	}
+	
 
 	if len(params.Body) > 140 {
 		respondWithError(w, 400, "Chirp is too long", nil)
@@ -47,7 +61,7 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 
 	chirpStruct := database.CreateChirpParams{
 		Body:   clean,
-		UserID: params.UserID,
+		UserID: userID,
 	}
 
 	chirp, err := cfg.db.CreateChirp(r.Context(), chirpStruct)

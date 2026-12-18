@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"errors"
+	"errors"	
 	"net/http"
 	"time"
 
@@ -17,6 +17,7 @@ type User struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Email     string    `json:"email"`
+	Token     string    `json:"token"`
 }
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
@@ -77,8 +78,9 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 
 func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
-		Password string `json:"password"`
-		Email    string `json:"email"`
+		Password         string `json:"password"`
+		Email            string `json:"email"`
+		ExpiresInSeconds int    `json:"expires_in_seconds"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -99,6 +101,10 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if params.ExpiresInSeconds > 3600 || params.ExpiresInSeconds == 0 {
+		params.ExpiresInSeconds = 3600
+	}
+
 	user, err := cfg.db.GetUser(r.Context(), params.Email)
 	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, 401, "Incorrect email or password", nil)
@@ -116,11 +122,19 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !match {
-		respondWithError(w, 401, "Incorrect email or password", err)
+		respondWithError(w, 401, "Incorrect email or password", nil)
 		return
 	}
 
 	returningUser := databaseUserToUser(user)
+
+	token, err := auth.MakeJWT(returningUser.ID, cfg.secret, time.Duration(params.ExpiresInSeconds) * time.Second)
+	if err != nil {
+		respondWithError(w, 500, "Problem with token creation", err)
+		return
+	}	
+
+	returningUser.Token = token	
 
 	respondWithJSON(w, 200, returningUser)
 

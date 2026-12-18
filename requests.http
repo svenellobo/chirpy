@@ -16,3 +16,31 @@ POST {{baseUrl}}/admin/reset
 ### validate chirp
 POST {{baseUrl}}/api/validate_chirp
 
+
+### Create user
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "test123"
+}
+
+### Login
+# @name login
+POST {{baseUrl}}/api/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "test123"
+}
+
+### Create chirp
+POST {{baseUrl}}/api/chirps
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "body": "test chirp"
+}

@@ -33,4 +33,4 @@ go.work.sum
 # .vscode/
 
 out
-
+__debug_bin*
