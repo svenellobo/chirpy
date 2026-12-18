@@ -23,8 +23,7 @@ type Chirp struct {
 
 func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
-		Body   string    `json:"body"`
-		
+		Body string `json:"body"`
 	}
 
 	token, err := auth.GetBearerToken(r.Header)
@@ -46,7 +45,6 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, 400, "Couldn't decode parameters", err)
 		return
 	}
-	
 
 	if len(params.Body) > 140 {
 		respondWithError(w, 400, "Chirp is too long", nil)

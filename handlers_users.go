@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"errors"	
+	"errors"
 	"net/http"
 	"time"
 
@@ -18,6 +18,7 @@ type User struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Email     string    `json:"email"`
 	Token     string    `json:"token"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
@@ -78,9 +79,8 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 
 func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	type parameter struct {
-		Password         string `json:"password"`
-		Email            string `json:"email"`
-		ExpiresInSeconds int    `json:"expires_in_seconds"`
+		Password string `json:"password"`
+		Email    string `json:"email"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -99,10 +99,6 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	if params.Password == "" {
 		respondWithError(w, 400, "Password field is empty", nil)
 		return
-	}
-
-	if params.ExpiresInSeconds > 3600 || params.ExpiresInSeconds == 0 {
-		params.ExpiresInSeconds = 3600
 	}
 
 	user, err := cfg.db.GetUser(r.Context(), params.Email)
@@ -128,13 +124,30 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 
 	returningUser := databaseUserToUser(user)
 
-	token, err := auth.MakeJWT(returningUser.ID, cfg.secret, time.Duration(params.ExpiresInSeconds) * time.Second)
+	refreshToken := auth.MakeRefreshToken()	
+
+
+	accToken, err := auth.MakeJWT(returningUser.ID, cfg.secret, time.Hour)
 	if err != nil {
 		respondWithError(w, 500, "Problem with token creation", err)
 		return
-	}	
+	}
 
-	returningUser.Token = token	
+	dbRefreshToken := database.CreateRefreshTokenParams{
+		Token:     refreshToken,
+		UserID:    returningUser.ID,
+		ExpiresAt: time.Now().Add(24 * 60 * time.Hour),
+	}
+
+	savedRefreshToken, err := cfg.db.CreateRefreshToken(r.Context(), dbRefreshToken)
+	if err != nil {
+		respondWithError(w, 500, "Refresh token saving to database failure", err)
+		return
+	}
+
+	returningUser.Token = accToken
+	returningUser.RefreshToken = savedRefreshToken.Token
+
 
 	respondWithJSON(w, 200, returningUser)
 
